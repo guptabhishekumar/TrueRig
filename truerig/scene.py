@@ -31,13 +31,14 @@ def scene(rec, result, step=2):
         k = np.arange(0, n, step)
         tau = res["clock"]["offset_ms"] / 1e3 if res.get("clock") else 0.0
         now, true = cam.times[k], cam.times[k] + tau
-        item = dict(name=cam.name, carried=cam.carried, step=step, frames=int(n), t=np.round(now, 3).tolist(),
+        item = dict(name=cam.name, carried=cam.carried, step=step, width=res.get("width", 1280), height=res.get("height", 720), frames=int(n), t=np.round(now, 3).tolist(),
                     line_log=np.round(arm_line(rec.robot, now), 4).tolist(), line_true=np.round(arm_line(rec.robot, true), 4).tolist(),
                     logged=None if cam.logged is None else np.round(cam.logged, 6).tolist(),
                     found=None if "found" not in res else np.round(inverse(np.array(res["found"]["pose"])), 6).tolist(),
                     lens=None if "found" not in res else [res["found"]["focal"], *res["found"]["centre"], res["found"]["lens"]],
                     lens_log=[cam.focal, *(cam.centre or (None, None))] if cam.focal else None,
                     ground=res.get("found", {}).get("ground"),
-                    hand=np.round(rec.robot.tip(true)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None)
+                    hand=np.round(rec.robot.tip(true)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None,
+                    hand_log=np.round(rec.robot.tip(now)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None)
         out["cameras"].append(item)
     return out

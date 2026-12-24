@@ -50,18 +50,19 @@
   }
 
   // ---- picture
-  const frameNo = () => S.k * G().step;
   function image(k) {
-    const g = G(), key = `${S.src.id}/${S.rec}/${S.cam}/${k}`;
-    if (!S.imgs.has(key)) {
-      const i = new Image(); i.decoding = "async";
-      i.onload = () => { i.ok = true; if (key === `${S.src.id}/${S.rec}/${S.cam}/${S.k}`) paint(); };
-      i.onerror = () => { i.bad = true; if (k === S.k) { $("loading").hidden = false; $("loading").textContent = "This frame can't be shown"; } };
-      i.src = S.src.frame(S.rec, S.cam, k * g.step);
-      S.imgs.set(key, i);
-      if (S.imgs.size > 600) S.imgs.delete(S.imgs.keys().next().value);
+    const g = G(), f = S.src.frame(S.rec, S.cam, k, g.sheet, g.step);
+    let i = S.imgs.get(f.url);
+    if (!i) {
+      i = new Image(); i.decoding = "async";
+      i.onload = () => { i.ok = true; if (S.scene && S.src.frame(S.rec, S.cam, S.k, G().sheet, G().step).url === f.url) paint(); };
+      i.onerror = () => { i.bad = true; $("loading").hidden = false; $("loading").textContent = "This frame can't be shown"; };
+      i.src = f.url;
+      S.imgs.set(f.url, i);
+      if (S.imgs.size > 400) S.imgs.delete(S.imgs.keys().next().value);
     }
-    return S.imgs.get(key);
+    const w = i.naturalWidth / (g.sheet ? g.sheet[0] : 1), h = i.naturalHeight / (g.sheet ? g.sheet[1] : 1), n = f.cell || 0;
+    return { img: i, ok: i.ok, bad: i.bad, x: (n % (g.sheet ? g.sheet[0] : 1)) * w, y: Math.floor(n / (g.sheet ? g.sheet[0] : 1)) * h, w, h };
   }
   let shown = null;
   function paint() {
@@ -74,7 +75,7 @@
     x.fillStyle = "#0c0d0e"; x.fillRect(0, 0, W, H);
     const w0 = g.width || 1280, h0 = g.height || 720, k = Math.min(W / w0, H / h0), ox = (W - w0 * k) / 2, oy = (H - h0 * k) / 2;
     x.save(); x.beginPath(); x.rect(ox, oy, w0 * k, h0 * k); x.clip(); x.translate(ox, oy);
-    if (shown && shown.ok) x.drawImage(shown, 0, 0, w0 * k, h0 * k);
+    if (shown && shown.ok) x.drawImage(shown.img, shown.x, shown.y, shown.w, shown.h, 0, 0, w0 * k, h0 * k);
     const Lf = g.lens, Ll = g.lens_log && g.lens_log[1] != null ? [...g.lens_log, 0] : Lf && [Lf[0], w0 / 2, h0 / 2, 0], s = S.mix / 100;
     if (g.carried) {
       const a = Math.floor(g.hand.length / 2), hand = g.hand[S.k], spot = g.spot || [g.hand[a][3], g.hand[a][7], g.ground || 0];
@@ -96,7 +97,7 @@
     $("time").value = S.k;
     $("time").setAttribute("aria-valuetext", `${g.t[S.k].toFixed(1)} seconds`);
     paintRig();
-    for (let n = 1; n < 6; n++) image((S.k + n) % g.t.length);
+    for (let n = 1; n < (g.sheet ? 26 : 6); n += g.sheet ? 25 : 1) image((S.k + n) % g.t.length);
   }
   function paintRig() {
     if ($("why").hidden || !S.scene) return;
@@ -175,7 +176,7 @@
   function tick(t) {
     if (!S.playing) return;
     const g = G(), dt = (g.t[g.t.length - 1] - g.t[0]) / g.t.length * 1000;
-    if (t - last > dt) { const n = (S.k + 1) % g.t.length; if (image(n).ok || image(n).bad) { S.k = n; last = t; paint(); } }
+    if (t - last > dt) { const n = (S.k + 1) % g.t.length, i = image(n); if (i.ok || i.bad) { S.k = n; last = t; paint(); } }
     requestAnimationFrame(tick);
   }
   const stop = () => { S.playing = false; $("toggle").textContent = "Play"; $("toggle").setAttribute("aria-label", "Play"); };

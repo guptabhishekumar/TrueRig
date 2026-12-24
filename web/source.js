@@ -11,14 +11,13 @@ const Source = {
     id: "example",
     result: () => Source.json("demo/result.json"),
     scene: i => Source.json(`demo/scene${i}.json`),
-    frame: (i, c, k) => `demo/f/${i}_${c}_${k}.jpg`,
-    frames: "listed"
+    frame: (i, c, k, sheet) => ({ url: `demo/f/${i}_${c}_${Math.floor(k / (sheet[0] * sheet[1]))}.jpg`, cell: k % (sheet[0] * sheet[1]) })
   },
   check: id => ({
     id,
     result: () => Source.json(`api/checks/${id}/result`),
     scene: i => Source.json(`api/checks/${id}/scene/${i}`),
-    frame: (i, c, k) => `api/checks/${id}/frame/${i}/${c}/${k}.jpg`
+    frame: (i, c, k, sheet, step) => ({ url: `api/checks/${id}/frame/${i}/${c}/${k * step}.jpg` })
   }),
   async server() { // null when this page is served without its API
     try { return await Source.json("api/me"); } catch (e) { return e.key ? { needsKey: true } : null; }
