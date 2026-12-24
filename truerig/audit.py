@@ -9,9 +9,9 @@ from .solver import TAU, Camera, Data, Prior, solve
 
 # Sampling error alone is too optimistic: links bend, corners slide, lenses are not perfect.
 # These floors and factors come from the development recordings (see docs/METHOD.md), never from the held-out ones.
-INFLATE = 2.0
+INFLATE = 2.5
 FLOOR_MM = 4.0
-FLOOR_DEG = 0.35
+FLOOR_DEG = 0.45
 FLOOR_MS = 1.5
 
 
@@ -42,7 +42,7 @@ def prior_for(shot):
     f = shot.focal if known else 0.5 * w
     c = shot.centre or (w / 2, h / 2)
     k = w / 1280
-    return Prior(f, c, sf=0.02 if known else 0.25, sc=(10 if known else 25) * k, sk=0.01 if known else 0.08,
+    return Prior(f, c, sf=(0.03 if shot.carried else 0.02) if known else 0.25, sc=(10 if known else 25) * k, sk=0.01 if known else 0.08,
                  spoint=1.0 if shot.carried else 0.12)
 
 
@@ -182,7 +182,7 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
     if shot.carried:
         out["found"]["ground"] = ground_height(fit)
 
-    doubt = doubts(fit, d, pr, half, share)
+    doubt = refuse(signs(fit, pr, share), shot.carried)
     out["doubts"] = doubt
     ct = judge(abs(out["clock"]["offset_ms"]), half["clock_ms"], limits.clock_ms)
     out["clock"]["verdict"] = "unsure" if doubt else ct
@@ -214,17 +214,24 @@ def _mid(v):
     return round(float(np.median(np.minimum(v, 99))), 2) if len(v) else None
 
 
-def doubts(fit, d, pr, half, share):
-    """Reasons to refuse an answer."""
-    cam, why = fit["cam"], []
-    if fit["keep"].sum() < 60:
-        why.append("Too few points ride on the arm to be sure.")
-    if share < 0.08:
-        why.append("Most of what moves in the picture is not the arm.")
-    if abs(np.log(cam.f / pr.f)) > 2.5 * pr.sf or np.abs((cam.c - pr.c) / pr.sc).max() > 3.5:
+def signs(fit, prior, share):
+    """The figures that decide whether an answer is given at all."""
+    cam, v = fit["cam"], np.maximum(np.diag(fit["cov"]), 0)
+    return dict(points=int(fit["keep"].sum()), share=share, lens=float(abs(np.log(cam.f / prior.f)) / prior.sf), centre=float(np.abs((cam.c - prior.c) / prior.sc).max()),
+                mm=float(np.sqrt(v[3:6].sum()) * 1e3), deg=float(np.degrees(np.sqrt(v[:3].sum()))), ms=float(np.sqrt(v[TAU]) * 1e3))
+
+
+def refuse(s, carried):
+    """Reasons to give no answer. Limits were set on six labs and then frozen before the other six were opened."""
+    why = []
+    if s["points"] < 100:
+        why.append("Too few points ride on the arm to be sure." if not carried else "Too little of the scene could be followed.")
+    if s["share"] < (0.05 if carried else 0.20):
+        why.append("Most of what moves in the picture is not the arm." if not carried else "The scene moves on its own, or is too plain to follow.")
+    if s["lens"] > 2.5 or s["centre"] > 3.5:
         why.append("The picture only fits with an unlikely lens, so the answer is not trusted.")
-    if half["place_mm"] > 40 or half["turn_deg"] > 4:
+    if s["mm"] > (15 if carried else 10) or s["deg"] > 1.0:
         why.append("The arm turned too little to locate the camera.")
-    if half["clock_ms"] > 15:
+    if s["ms"] > 3:
         why.append("The arm moved too evenly to time the video.")
     return why
