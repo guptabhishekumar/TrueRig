@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "truerig"
+version = "1.0.0"
+description = "Checks whether robot video agrees with the robot's own motion log"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+truerig = "truerig.__main__:main"
+
+[tool.setuptools]
+packages = ["truerig"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
