@@ -3,16 +3,22 @@ import cv2
 import numpy as np
 
 
-def read_tracks(path, carried=False, seed_every=8, max_len=90, min_len=12, points=250, crop=None, max_frames=None, max_side=1280, progress=None):
+def read_tracks(path, carried=False, seed_every=8, max_len=90, min_len=12, points=250, crop=None, max_frames=None, start=0, max_side=1280, progress=None):
     """Returns dict(fi, tid, uv, frames, width, height).
 
     carried  True when the camera rides on the arm: look everywhere. Otherwise look only where something moves.
+    start    first frame to use, for files that hold several episodes
     crop     (x0, x1) as fractions of the width, for side-by-side stereo files
     """
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         raise ValueError("the video could not be opened")
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+    total = max(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) - start, 0)
+    if max_frames:
+        total = min(total, max_frames)
+    for _ in range(start):
+        if not cap.grab():
+            raise ValueError("the video ends before this episode starts")
     lk = dict(winSize=(21, 21), maxLevel=3, criteria=(3, 30, 0.01))
     prev, blur, rec, k, nxt, scale = None, [], [], 0, 0, 1.0
     live, ids, age = np.zeros((0, 2), np.float32), np.zeros(0, int), np.zeros(0, int)
