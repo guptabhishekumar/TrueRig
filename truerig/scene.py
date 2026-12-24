@@ -1,0 +1,42 @@
+"""What the viewer needs to draw: the arm as a line in 3D for every frame, and both cameras."""
+import numpy as np
+
+from .geometry import inverse
+from .robots import JointRobot
+
+
+def arm_line(robot, t, reach=0.15):
+    """(n, points, 3) in base coordinates, base first, fingertips last."""
+    t = np.clip(t, robot.t[0], robot.t[-1])
+    tip = robot.tip(t)
+    end = tip[:, :3, :3] @ np.array([0, 0, reach]) + tip[:, :3, 3]
+    if isinstance(robot, JointRobot):
+        _, _, og = robot.fk(robot.spline(t))
+        pts = [np.zeros((len(t), 3))] + list(og) + [tip[:, :3, 3], end]
+    else:
+        pts = [p.__getitem__((slice(None), slice(None, 3), 3)) for p in robot._eval(t)] + [end]
+    P = np.stack(pts, 1)
+    keep = [0]
+    for i in range(1, P.shape[1]):
+        if np.linalg.norm(P[:, i] - P[:, keep[-1]], axis=1).max() > 0.01:
+            keep.append(i)
+    return P[:, keep]
+
+
+def scene(rec, result, step=2):
+    """Compact JSON for one recording."""
+    out = dict(name=rec.name, cameras=[])
+    for cam, res in zip(rec.cameras, result["cameras"]):
+        n = min(len(cam.times), int(res.get("frames") or len(cam.times)))
+        k = np.arange(0, n, step)
+        tau = res["clock"]["offset_ms"] / 1e3 if res.get("clock") else 0.0
+        now, true = cam.times[k], cam.times[k] + tau
+        item = dict(name=cam.name, carried=cam.carried, step=step, frames=int(n), t=np.round(now, 3).tolist(),
+                    line_log=np.round(arm_line(rec.robot, now), 4).tolist(), line_true=np.round(arm_line(rec.robot, true), 4).tolist(),
+                    logged=None if cam.logged is None else np.round(cam.logged, 6).tolist(),
+                    found=None if "found" not in res else np.round(inverse(np.array(res["found"]["pose"])), 6).tolist(),
+                    lens=None if "found" not in res else [res["found"]["focal"], *res["found"]["centre"], res["found"]["lens"]],
+                    lens_log=[cam.focal, *(cam.centre or (None, None))] if cam.focal else None,
+                    hand=np.round(rec.robot.tip(true)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None)
+        out["cameras"].append(item)
+    return out

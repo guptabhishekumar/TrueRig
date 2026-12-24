@@ -30,7 +30,7 @@ def check_recording(rec, limits=Limits(), progress=None, tracks=None, use_log=Tr
             if progress:
                 progress((i + 0.65) / n, f"Solving {cam.name}")
             others = [(c.name, c.logged) for c in rec.cameras if c is not cam and c.logged is not None and c.carried == cam.carried]
-            out.append(check_camera(shot_from(rec, cam, tr), limits, others, use_log=use_log))
+            out.append(dict(check_camera(shot_from(rec, cam, tr), limits, others, use_log=use_log), frames=tr["frames"]))
         except ValueError as e:
             out.append(dict(camera=cam.name, mounted="on the arm" if cam.carried else "fixed", verdict="unsure", why=str(e), notes=list(cam.notes)))
     res = dict(name=rec.name, seconds=round(rec.seconds, 1), notes=list(rec.notes), cameras=out, clock=common_clock(out, limits))
