@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .fit import assign, find_camera
-from .geometry import angle_deg, inverse, pose_gap, small_motion
-from .solver import CX, F, RHO, TAU, Camera, Data, Prior
+from .geometry import inverse, pose_gap, small_motion
+from .solver import TAU, Camera, Data, Prior, solve
 
 # Sampling error alone is too optimistic: links bend, corners slide, lenses are not perfect.
 # These floors and factors come from the development recordings (see docs/METHOD.md), never from the held-out ones.
@@ -95,6 +95,31 @@ FLIP = np.diag([-1.0, -1, 1, 1])
 GL = np.diag([1.0, -1, -1, 1])
 
 
+def clock_curve(fit, prior, spread_ms=160, step_ms=10):
+    """Unseen error against clock offset, camera held at the answer. The dip is the evidence for the offset."""
+    d, cam, lab = fit["cloud"], fit["cam"], fit["lab"]
+    pick = np.random.default_rng(3).permutation(d.n) < 250
+    small, lab = d.subset(pick), lab[pick]
+    out = []
+    for ms in np.arange(-spread_ms, spread_ms + 1, step_ms):
+        s = solve(small, cam.copy(tau=ms / 1e3), lab, prior, iters=5, free=(), covariance=False, scale=2.0)
+        out.append([int(ms), round(float(np.median(s["err"])), 3)])
+    return out
+
+
+def ground_height(fit):
+    """Height in base coordinates where most of the scene under the hand lies."""
+    z = fit["q"][:, 2]
+    r = np.median(np.abs(z)) + 1e-6
+    z = z[np.abs(z) < 0.8]
+    if len(z) < 20 or r > 5:
+        return None
+    n, e = np.histogram(z, np.arange(-0.8, 0.81, 0.02))
+    i = int(n.argmax())
+    m = np.abs(z - (e[i] + 0.01)) < 0.03
+    return round(float(np.median(z[m])), 4)
+
+
 def likely_cause(logged, found, others=()):
     """Common bookkeeping slips. Each is tested, not guessed: undo it and see whether the log then agrees."""
     raw = pose_gap(inverse(logged), inverse(found))
@@ -152,6 +177,10 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
         clock=dict(offset_ms=round(cam.tau * 1e3, 1), half_ms=round(half["clock_ms"], 1)),
         half=dict(camera_mm=round(half["camera_mm"], 1), turn_deg=round(half["turn_deg"], 2), place_mm=round(half["place_mm"], 1)),
         used=int(fit["keep"].sum()), agree=round(share, 3), by_part=np.bincount(fit["lab"], minlength=len(E1)).tolist())
+
+    out["clock"]["curve"] = clock_curve(fit, pr)
+    if shot.carried:
+        out["found"]["ground"] = ground_height(fit)
 
     doubt = doubts(fit, d, pr, half, share)
     out["doubts"] = doubt

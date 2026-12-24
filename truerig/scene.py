@@ -37,6 +37,7 @@ def scene(rec, result, step=2):
                     found=None if "found" not in res else np.round(inverse(np.array(res["found"]["pose"])), 6).tolist(),
                     lens=None if "found" not in res else [res["found"]["focal"], *res["found"]["centre"], res["found"]["lens"]],
                     lens_log=[cam.focal, *(cam.centre or (None, None))] if cam.focal else None,
+                    ground=res.get("found", {}).get("ground"),
                     hand=np.round(rec.robot.tip(true)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None)
         out["cameras"].append(item)
     return out

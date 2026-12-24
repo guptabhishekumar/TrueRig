@@ -311,7 +311,7 @@ def certificate_of(ws, cid):
     if not f.exists():
         s, r = json.loads((d / "state.json").read_text()), json.loads((d / "result.json").read_text())
         slim = [dict(name=x["name"], verdict=x["verdict"], seconds=x["seconds"], clock=x["clock"], files=h,
-                     cameras=[{k: c[k] for k in ("camera", "verdict", "clock", "place", "half", "cause", "why") if k in c} for c in x["cameras"]])
+                     cameras=[{k: c[k] for k in ("camera", "verdict", "clock", "place", "half", "cause", "why") if k in c} | ({"clock": {k: v for k, v in c["clock"].items() if k != "curve"}} if "clock" in c else {}) for c in x["cameras"]])
                 for x, h in zip(r["recordings"], json.loads((d / "hashes.json").read_text()))]
         body = dict(product="TrueRig", engine=__version__, check=cid, delivery=s["name"], made=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     limits=r["limits"], summary=r["summary"], recordings=slim)
