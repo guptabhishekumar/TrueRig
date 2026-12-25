@@ -15,6 +15,7 @@ No markers. No CAD model. No GPU.
 <img src="https://img.shields.io/badge/OpenCV-tracking-5C3EE8?style=flat-square&logo=opencv&logoColor=white" alt="OpenCV">
 <img src="https://img.shields.io/badge/FastAPI-web_app-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
 <img src="https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker">
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-8a8175?style=flat-square" alt="License"></a>
 
 [What to send](docs/RIG.md) &nbsp;&middot;&nbsp;
 [How it works, and how well](docs/METHOD.md) &nbsp;&middot;&nbsp;
@@ -210,6 +211,9 @@ node tests/ui/app.test.mjs web
 ---
 
 <div align="center">
+
+**Apache License 2.0. Copyright 2026 Abhishek Gupta.**
+See [LICENSE](LICENSE).
 
 Example recordings: [DROID](https://droid-dataset.github.io), Khazatsky et al. 2024, CC BY 4.0.
 Typeface: Archivo, [SIL Open Font License](web/font/OFL.txt).

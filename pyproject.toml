@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "truerig"
 version = "1.0.0"
 description = "Checks whether robot video agrees with the robot's own motion log"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dynamic = ["dependencies"]
 
 [project.scripts]
