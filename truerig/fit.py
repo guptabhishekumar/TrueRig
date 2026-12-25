@@ -3,8 +3,8 @@ import cv2
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from .geometry import inverse, small_motion
-from .solver import Camera, Data, Prior, residuals, solve
+from .geometry import small_motion
+from .solver import Camera, solve
 
 STAGES = (12.0, 6.0, 3.5, 2.5, 2.5)
 

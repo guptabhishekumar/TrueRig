@@ -1,4 +1,4 @@
-"""python -m truerig check FOLDER [--clock 10] [--place 20] [--json out.json] [--fix out.zip]"""
+"""python -m truerig check FOLDER [--clock 10] [--place 30] [--json out.json] [--fix out.zip]"""
 import argparse
 import json
 import sys
@@ -6,7 +6,7 @@ import sys
 from .audit import Limits
 from .fix import bundle
 from .records import BadRecording, read_any
-from .run import check_recording, summary
+from .run import check_recording, pool_rigs, summary
 
 WORD = dict(**{"pass": "PASS"}, fail="FAIL", unsure="CAN'T TELL")
 
@@ -17,7 +17,7 @@ def main(argv=None):
     c = sub.add_parser("check", help="check a folder of recordings")
     c.add_argument("folder")
     c.add_argument("--clock", type=float, default=10, help="allowed clock error, ms")
-    c.add_argument("--place", type=float, default=20, help="allowed placement error at the hand, mm")
+    c.add_argument("--place", type=float, default=30, help="allowed placement error at the hand, mm")
     c.add_argument("--episodes", type=int, nargs="*")
     c.add_argument("--json")
     c.add_argument("--fix")
@@ -50,6 +50,8 @@ def main(argv=None):
             if m.get("why"):
                 line += f". {m['why']}"
             print(line)
+    for g in pool_rigs(recs, res, Limits(a.clock, a.place)):
+        print(f"RIG {WORD[g['verdict']]:<11}{g['camera']} over {len(g['recordings'])} recordings: {g['off_mm']:.0f} mm off (+/-{g['half_mm']:.0f})" + ("" if g["steady"] else ". The camera moved between recordings."))
     print(json.dumps(summary(res)))
     if a.json:
         with open(a.json, "w") as f:

@@ -70,5 +70,5 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(3) as p:
         res = list(p.map(one, [(i, s, out) for i, s in enumerate(sys.argv[2:])]))
     (out / "result.json").write_text(json.dumps(dict(
-        summary=summary(res), recordings=res, limits=dict(clock_ms=10, place_mm=20),
+        summary=summary(res), recordings=res, limits=dict(clock_ms=10, place_mm=30),
         credit="Recordings: DROID dataset, Khazatsky et al. 2024, CC BY 4.0, resized. Every number was measured by TrueRig from these files. Results describe these recordings, not the labs today."), separators=(",", ":")))

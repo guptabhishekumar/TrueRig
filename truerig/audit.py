@@ -18,7 +18,7 @@ FLOOR_MS = 1.5
 @dataclass
 class Limits:
     clock_ms: float = 10.0
-    place_mm: float = 20.0
+    place_mm: float = 30.0
 
 
 @dataclass
@@ -46,12 +46,18 @@ def prior_for(shot):
                  spoint=1.0 if shot.carried else 0.12)
 
 
-def probe_points(shot, times, reach=0.15):
-    """Points where placement matters: the fingertips, or for a camera on the arm the spot under the hand."""
-    if shot.carried:
-        return np.tile([0, 0, reach + 0.10], (len(times), 1))
-    T = shot.robot.tip(times)
-    return T[:, :3, :3] @ np.array([0, 0, reach]) + T[:, :3, 3]
+CORNERS = np.array([[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]])
+
+
+def probe_points(robot, on_arm, times, reach=0.15):
+    """Points where placement matters: a hand-sized patch at the fingertips, or for a camera on the arm the patch of
+    scene under the hand. A patch, not a single point, so that a turned or upside-down picture shows up too."""
+    if on_arm:
+        P = np.column_stack([CORNERS * 0.08, np.full(5, reach + 0.10)])
+        return np.tile(P, (len(times), 1))
+    T = robot.tip(times)
+    P = np.column_stack([CORNERS * 0.05, np.full(5, reach)])
+    return (np.einsum("nij,kj->nki", T[:, :3, :3], P) + T[:, None, :3, 3]).reshape(-1, 3)
 
 
 def _place(A, P):
@@ -164,8 +170,8 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
     if fit is None:
         return unsure("The arm turned too little to locate the camera.")
     cam = fit["cam"]
-    k = np.linspace(0, len(d.times) - 1, 60).astype(int)
-    P = probe_points(shot, d.times[k] + cam.tau)
+    k = np.linspace(0, len(d.times) - 1, 25).astype(int)
+    P = probe_points(shot.robot, shot.carried, d.times[k] + cam.tau)
     half = spread(fit, P)
     test = d.subset(~use, 3)
     E1, lab, _ = assign(test, cam, pr)
@@ -173,7 +179,7 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
     share = float((e1 < 2.5).mean())
     out.update(
         found=dict(pose=inverse(cam.A).round(6).tolist(), focal=round(cam.f, 1), centre=cam.c.round(1).tolist(), lens=round(cam.k1, 4),
-                   readout_ms=round(cam.rho * 1e3, 1)),
+                   readout_ms=round(cam.rho * 1e3, 1), cov=(fit["cov"][:6, :6] * INFLATE ** 2).tolist()),
         clock=dict(offset_ms=round(cam.tau * 1e3, 1), half_ms=round(half["clock_ms"], 1)),
         half=dict(camera_mm=round(half["camera_mm"], 1), turn_deg=round(half["turn_deg"], 2), place_mm=round(half["place_mm"], 1)),
         used=int(fit["keep"].sum()), agree=round(share, 3), by_part=np.bincount(fit["lab"], minlength=len(E1)).tolist())
@@ -201,7 +207,7 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
         out["place"] = dict(off_mm=round(place, 1), off_px=round(float(np.median(px)), 1) if len(px) else None,
                             camera_mm=round(gap[0], 1), turn_deg=round(gap[1], 2), verdict="unsure" if doubt else judge(place, half["place_mm"], limits.place_mm),
                             unseen_error_px=dict(logged=_mid(E0.min(0)[fair]), found=_mid(e1[fair])))
-        if not doubt and out["place"]["verdict"] == "fail":
+        if not doubt and (out["place"]["verdict"] == "fail" or gap[1] > 20):
             out["cause"] = likely_cause(L, cam.A, others)
     parts = [out["clock"]["verdict"]] + ([out["place"]["verdict"]] if "place" in out else [])
     out["verdict"] = "fail" if "fail" in parts else "unsure" if "unsure" in parts else "pass"

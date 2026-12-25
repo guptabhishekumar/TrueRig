@@ -124,3 +124,31 @@ def test_pose_robot_gives_the_same_hand():
     assert np.abs(p.tip(s)[:, :3, 3] - rob.tip(s)[:, :3, 3]).max() < 2e-3
     m = carried(rob.at(s))
     assert np.abs(m.pose[0] @ rob.tip(s) - np.eye(4)).max() < 1e-9
+
+
+def test_upside_down_wrist_camera_fails():
+    d, rob, cam = world(2, True)
+    r = audit.check_camera(audit.Shot("w", d, rob, True, audit.FLIP @ cam.A, 730.))
+    assert r["verdict"] == "fail" and r["cause"]["key"] == "upside_down"
+
+
+def test_rig_pooling_is_sharper_and_sees_a_move():
+    from types import SimpleNamespace as N
+
+    from truerig.run import pool_rigs
+    rng = np.random.default_rng(0)
+    d, rob, cam = world(1)
+    logged = g.small_motion([0, 0, 0], [.012, 0, 0]) @ cam.A
+    cov = np.diag([.004 ** 2] * 3 + [.004 ** 2] * 3)
+
+    def answer(moved=0.0):
+        v = rng.multivariate_normal(np.zeros(6), cov)
+        A = g.small_motion(v[:3], v[3:] + [0, moved, 0]) @ cam.A
+        return dict(verdict="unsure", cameras=[dict(verdict="unsure", clock=dict(verdict="pass"), place=dict(verdict="unsure"), doubts=[], found=dict(pose=g.inverse(A).tolist(), cov=cov.tolist()))])
+    recs = [N(robot=rob, cameras=[N(name="c", carried=False, logged=logged)]) for _ in range(8)]
+    res = [answer() for _ in range(8)]
+    rig, = pool_rigs(recs, res, audit.Limits(10, 25))
+    assert rig["steady"] and abs(rig["off_mm"] - 12) < 5 and rig["verdict"] == "pass" and res[0]["verdict"] == "pass"
+    res = [answer() for _ in range(7)] + [answer(.2)]
+    rig, = pool_rigs(recs, res, audit.Limits(10, 25))
+    assert rig["apart"] == [7] and res[7]["verdict"] == "unsure"
