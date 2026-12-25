@@ -10,7 +10,7 @@ let pass = 0; const bad = [];
 const ok = (v, m) => { v ? pass++ : bad.push(m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function boot({ width = 1280, api = null, reduced = true } = {}) {
+export async function boot({ width = 1280, api = null, reduced = true, example = true } = {}) {
   const dom = new JSDOM(fs.readFileSync(path.join(web, "index.html"), "utf8"), { url: "http://app.test/", runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window, errors = [];
   w.addEventListener("error", e => errors.push(e.message)); w.onunhandledrejection = e => errors.push(String(e.reason)); process.on("unhandledRejection", e => errors.push(String(e && e.stack)));
@@ -29,7 +29,7 @@ export async function boot({ width = 1280, api = null, reduced = true } = {}) {
   w.Image = class { set src(u) { this.url = u; const f = path.join(web, u); (fs.existsSync(f) ? loadImage(f) : Promise.reject(new Error(u))).then(r => { this.real = r; this.naturalWidth = r.width; this.naturalHeight = r.height; this.onload && this.onload(); }, () => this.onerror && this.onerror()); } get src() { return this.url; } };
   w.fetch = async (u, opt = {}) => {
     if (u.startsWith("api/")) { if (!api) return { ok: false, status: 404, json: async () => ({ detail: "Not Found" }) }; return api(u, opt); }
-    const f = path.join(web, u); if (!fs.existsSync(f)) return { ok: false, status: 404, json: async () => ({}) };
+    const f = path.join(web, u); if (!fs.existsSync(f) || (!example && u.startsWith("demo/"))) return { ok: false, status: 404, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(f, "utf8")) };
   };
   w.getComputedStyle = e => ({ color: e.id === "clockS" ? "#666" : "#111", getPropertyValue: n => ({ "--log": "#ff5a1f", "--vid": "#1667ff" })[n] || "" });
@@ -72,4 +72,12 @@ E.$("openNew").click(); E.$("form").dispatchEvent(new E.w.Event("submit", { canc
 const K = await boot({ api: async u => u === "api/me" ? J({ detail: "key" }, 401) : u === "api/key" ? J({ detail: "x" }, 401) : J({}, 401) });
 K.$("openNew").click(); ok(K.$("keyBox").hasAttribute("open"), "asks for the key"); K.$("keyForm").dispatchEvent(new K.w.Event("submit", { cancelable: true })); await sleep(50); ok(/not known/.test(K.$("keyMsg").textContent), "wrong key said plainly");
 const P = await boot({ width: 390, reduced: false }); await sleep(2600); ok(+P.$("mix").value > 95, "slider explains itself once"); P.save("stage", "phone.png"); ok(![...P.errors].length, "phone " + P.errors);
+
+// a fresh copy of the source has no example delivery
+const N = await boot({ example: false, api: async u => u === "api/me" ? J({ workspace: "one", max_mb: 10 }) : u === "api/checks" ? J([]) : J({ detail: "Not Found" }, 404) });
+ok(/Nothing checked yet/.test(N.$("head").textContent) && !/Not Found/.test(N.d.body.textContent), "says what to do without an example");
+N.w.dispatchEvent(new N.w.KeyboardEvent("keydown", { key: "ArrowRight" })); N.$("openList").click(); await sleep(80);
+ok(!/example delivery/.test(N.$("history").textContent), "does not offer a missing example"); ok(!N.errors.length, "no example: " + N.errors.join("; "));
+const M = await boot({ example: false, api: async u => u === "api/me" ? J({ workspace: "one", max_mb: 10 }) : u === "api/checks" ? J([{ id: "b".repeat(16), name: "bad.zip", status: "failed", error: "this is not a zip file", created: 1.8e9 }, { id: "a".repeat(16), name: "one.zip", status: "done", progress: 1, created: 1.79e9, summary: res.summary }]) : u.endsWith("/result") ? J(res) : u.includes("/scene/") ? J(sc) : J({ detail: "No" }, 404) });
+ok(M.$("head").textContent.length > 10 && M.$("actions").children.length === 3, "opens the newest finished check instead");
 console.log(`${pass} passed, ${bad.length} failed`); bad.forEach(b => console.log("  x", b)); process.exit(bad.length ? 1 : 0);

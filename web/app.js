@@ -133,12 +133,22 @@
   }
   const worst = r => { const s = c => (c.verdict === "fail" ? 1e6 : 0) + (c.place ? c.place.off_mm : 0); return r.cameras.reduce((b, c, i, a) => s(c) > s(a[b]) ? i : b, 0); };
   async function open(src, rec = 0) {
-    stop();
+    stop(); document.body.classList.remove("empty");
     try {
       S.src = src; S.scene = null; S.res = await src.result(); S.filter = "all"; S.imgs.clear();
       await pick(Math.min(rec, S.res.recordings.length - 1));
       history();
-    } catch (e) { e.key ? askKey() : ($("loading").hidden = false, $("loading").textContent = e.message); }
+    } catch (e) { src === Source.example && e.status === 404 ? noExample() : e.key ? askKey() : ($("loading").hidden = false, $("loading").textContent = e.message); }
+  }
+
+  // a fresh copy of the source has no example delivery: show the newest finished check, or say how to start
+  async function noExample() {
+    S.noExample = true;
+    const c = (await Source.list().catch(() => [])).find(c => c.status === "done");
+    if (c) return open(Source.check(c.id));
+    S.res = null; document.body.classList.add("empty");
+    $("verdict").textContent = ""; $("head").textContent = "Nothing checked yet.";
+    $("say").textContent = "Press Check a recording and drop in a zip of robot video with its motion log.";
   }
 
   // ---- list
@@ -171,7 +181,7 @@
     const H = $("history"); H.replaceChildren();
     if (!S.server || S.server.needsKey) return;
     const L = await Source.list().catch(() => []);
-    if (S.src.id !== "example") { const b = el("button", "Open the example delivery", "quiet"); b.type = "button"; b.style.marginTop = "18px"; b.onclick = () => open(Source.example); H.append(b); }
+    if (S.src.id !== "example" && !S.noExample) { const b = el("button", "Open the example delivery", "quiet"); b.type = "button"; b.style.marginTop = "18px"; b.onclick = () => open(Source.example); H.append(b); }
     if (!L.length) return;
     H.append(el("h3", "Your checks"));
     for (const c of L) {
@@ -201,8 +211,9 @@
   rig.onpointerup = rig.onpointercancel = () => { grab = null; };
   addEventListener("keydown", e => {
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector("dialog[open]")) return;
+    if (e.key === "Escape" && !$("drawer").hidden) return drawer(false);
+    if (!S.scene) return;
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { stop(); const n = G().t.length; S.k = (S.k + (e.key === "ArrowRight" ? 1 : n - 1)) % n; paint(); }
-    if (e.key === "Escape" && !$("drawer").hidden) drawer(false);
   });
 
   // ---- new check

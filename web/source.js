@@ -4,7 +4,7 @@ const Source = {
   async json(url, opt) {
     const r = await fetch(url, opt);
     if (r.status === 401) { const e = new Error("key"); e.key = true; throw e; }
-    if (!r.ok) { let m = "The server did not answer as expected."; try { m = (await r.json()).detail || m; } catch { /* plain error */ } throw new Error(typeof m === "string" ? m : "Check the numbers you entered."); }
+    if (!r.ok) { let m = "The server did not answer as expected."; try { m = (await r.json()).detail || m; } catch { /* plain error */ } const e = new Error(typeof m === "string" ? m : "Check the numbers you entered."); e.status = r.status; throw e; }
     return r.status === 204 ? null : r.json();
   },
   example: {
