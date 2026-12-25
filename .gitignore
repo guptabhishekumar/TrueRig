@@ -4,3 +4,7 @@ work/
 *.jpg
 *.mp4
 *.npz
+data/
+web/demo/
+.DS_Store
+node_modules/
