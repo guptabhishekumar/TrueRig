@@ -23,6 +23,22 @@ def arm_line(robot, t, reach=0.15):
     return P[:, keep]
 
 
+def still_spans(points, hand, mm=4.0, deg=0.6):
+    """Tracks are only kept while the arm moves. A point is still in view while the arm rests, so stretch its frames over the rest."""
+    def same(i, j):
+        turn = np.degrees(np.arccos(np.clip((np.trace(hand[i, :3, :3].T @ hand[j, :3, :3]) - 1) / 2, -1, 1)))
+        return np.linalg.norm(hand[i, :3, 3] - hand[j, :3, 3]) * 1e3 < mm and turn < deg
+    ends, starts, last = {}, {}, len(hand) - 1
+    def stretch(memo, i, d):
+        if i not in memo:
+            j = i
+            while 0 <= j + d <= last and same(i, j + d):
+                j += d
+            memo[i] = j
+        return memo[i]
+    return [[*p[:3], stretch(starts, min(p[3], last), -1), stretch(ends, min(p[4], last), 1)] for p in points]
+
+
 def scene(rec, result, step=2):
     """Compact JSON for one recording."""
     out = dict(name=rec.name, cameras=[])
@@ -37,7 +53,7 @@ def scene(rec, result, step=2):
                     found=None if "found" not in res else np.round(inverse(np.array(res["found"]["pose"])), 6).tolist(),
                     lens=None if "found" not in res else [res["found"]["focal"], *res["found"]["centre"], res["found"]["lens"]],
                     lens_log=[cam.focal, *(cam.centre or (None, None))] if cam.focal else None,
-                    ground=res.get("found", {}).get("ground"),
+                    ground=res.get("found", {}).get("ground"), points=still_spans(res["found"]["points"], rec.robot.tip(cam.times[:n] + tau)) if cam.carried and res.get("found", {}).get("points") else None,
                     hand=np.round(rec.robot.tip(true)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None,
                     hand_log=np.round(rec.robot.tip(now)[:, :3], 5).reshape(len(k), 12).tolist() if cam.carried else None)
         out["cameras"].append(item)

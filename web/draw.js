@@ -56,6 +56,12 @@ const Draw = {
     }
     Draw.stroke(g, segs.filter(Boolean).map(s => s.map(p => [p[0] * k, p[1] * k])), color, 2, "#0006");
   },
+  // for a camera on the arm: solved points of the scene, each shown while it was being followed
+  dots(g, M, lens, pts, frame, color, k, r) {
+    g.beginPath();
+    for (const p of pts) if (frame >= p[3] - 3 && frame <= p[4] + 3) { const u = Draw.project(M, lens, p); if (u) { g.moveTo(u[0] * k + r, u[1] * k); g.arc(u[0] * k, u[1] * k, r, 0, 7); } }
+    g.fillStyle = color; g.strokeStyle = "#000a"; g.lineWidth = 3; g.stroke(); g.fill();
+  },
   handToCam(cam, hand) { // camera <- hand, hand <- base
     const T = [hand.slice(0, 4), hand.slice(4, 8), hand.slice(8, 12), [0, 0, 0, 1]];
     return Draw.mul(cam, Draw.inv(T));

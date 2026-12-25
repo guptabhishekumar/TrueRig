@@ -17,7 +17,7 @@
     $("verdict").textContent = `${WORD[c.verdict]}: ${c.carriedName || (c.mounted === "on the arm" ? "wrist camera" : c.camera)}`;
     let h, s;
     if (c.why || !k) { h = "This recording can't settle it."; s = c.why || "Not enough moved in the picture."; }
-    else if (p && p.verdict === "fail") { h = `The log puts this hand ${cm(p.off_mm)} from where it is.`; s = `Slide from Logged to Corrected and watch the line move onto the arm.`; }
+    else if (p && p.verdict === "fail") { h = `The log puts this hand ${cm(p.off_mm)} from where it is.`; s = c.mounted === "on the arm" ? "Blue dots are points on the scene. Slide from Logged to Corrected and watch the orange ones land on them." : "Slide from Logged to Corrected and watch the line move onto the arm."; }
     else if (k.verdict === "fail") { h = `The video and the log are ${ms(k.offset_ms)} apart.`; s = !p ? "The clock is off by more than you allow. This log had no camera position to check." : p.verdict === "pass" ? "The camera position holds up. The clock does not." : `The clock is off by more than you allow. The camera is likely within ${cm(p.off_mm + c.half.place_mm)}, too close to your limit to call.`; }
     else if (c.verdict === "pass") { h = "The video agrees with the log."; s = p ? "Camera position and clock are both inside your limits." : "The clock is inside your limit. This log had no camera position to check."; }
     else { h = "Too close to call."; s = `The likely error straddles your limit of ${L.place_mm} mm or ${L.clock_ms} ms, so this is not called a pass.`; }
@@ -79,14 +79,13 @@
     if (shown && shown.ok) x.drawImage(shown.img, shown.x, shown.y, shown.w, shown.h, 0, 0, w0 * k, h0 * k);
     const Lf = g.lens, Ll = g.lens_log && g.lens_log[1] != null ? [...g.lens_log, 0] : Lf && [Lf[0], w0 / 2, h0 / 2, 0], s = S.mix / 100;
     if (g.carried) {
-      const a = Math.floor(g.hand.length / 2), hand = g.hand[S.k], spot = g.spot || [g.hand[a][3], g.hand[a][7], g.ground || 0];
-      const at = M => Draw.handToCam(M, hand);
-      if (g.found && s >= .999) Draw.grid(x, at(g.found), Lf, spot, Draw.VID, k);
-      else if (g.logged && Ll) {
-        const M = g.found && s > 0 ? Draw.mixPose(g.logged, g.found, s) : g.logged, hl = g.hand_log && s === 0 ? g.hand_log[S.k] : hand;
-        if (g.found && s === 0) Draw.grid(x, at(g.found), Lf, spot, Draw.VID, k);
-        Draw.grid(x, Draw.handToCam(M, hl), Ll.map((v, j) => Draw.mix(v, (Lf || Ll)[j], s)), spot, Draw.LOG, k);
-      } else if (g.found) Draw.grid(x, at(g.found), Lf, spot, Draw.VID, k);
+      const a = Math.floor(g.hand.length / 2), hand = g.hand[S.k], spot = [g.hand[a][3], g.hand[a][7], g.ground || 0], fr = (g.first || 0) + S.k * g.step;
+      const mark = (M, L, c, r) => g.points && g.points.length ? Draw.dots(x, M, L, g.points, fr, c, k, r) : Draw.grid(x, M, L, spot, c, k);
+      if (g.logged && Ll && s < .999) {
+        const M = g.found && s > 0 ? Draw.mixPose(g.logged, g.found, s) : g.logged, h = g.hand_log && s < .5 ? g.hand_log[S.k] : hand;
+        mark(Draw.handToCam(M, h), Ll.map((v, j) => Draw.mix(v, (Lf || Ll)[j], s)), Draw.LOG, 5);
+      }
+      if (g.found) mark(Draw.handToCam(g.found, hand), Lf, Draw.VID, 4);
     } else {
       if (g.found && Lf) Draw.arm(x, g.found, Lf, g.line_true[S.k], Draw.VID, k);
       if (g.logged && Ll && s < .999) {

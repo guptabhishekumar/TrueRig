@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .fit import assign, find_camera
+from .fit import assign, find_camera, track_rms
 from .geometry import inverse, pose_gap, small_motion
 from .solver import TAU, Camera, Data, Prior, solve
 
@@ -11,7 +11,7 @@ from .solver import TAU, Camera, Data, Prior, solve
 # These floors and factors come from the development recordings (see docs/METHOD.md), never from the held-out ones.
 INFLATE = 2.5
 FLOOR_MM = 4.0
-FLOOR_DEG = 0.45
+FLOOR_DEG = 0.6
 FLOOR_MS = 1.5
 
 
@@ -126,6 +126,18 @@ def ground_height(fit):
     return round(float(np.median(z[m])), 4)
 
 
+def scene_points(fit, most=700):
+    """Solved points of the scene with the frames in which each was followed: [x, y, z, first, last]."""
+    d, q = fit["cloud"], fit["q"]
+    e = track_rms(d, fit["err"])
+    a, b = np.full(d.n, 10 ** 9), np.zeros(d.n, int)
+    np.minimum.at(a, d.tid, d.fi)
+    np.maximum.at(b, d.tid, d.fi)
+    ok = np.where((e < 2) & (np.abs(q).max(1) < 3))[0]
+    ok = np.random.default_rng(0).permutation(ok)[:most]
+    return [[*np.round(q[i], 4).tolist(), int(a[i]), int(b[i])] for i in ok]
+
+
 def likely_cause(logged, found, others=()):
     """Common bookkeeping slips. Each is tested, not guessed: undo it and see whether the log then agrees."""
     raw = pose_gap(inverse(logged), inverse(found))
@@ -187,6 +199,7 @@ def check_camera(shot, limits=Limits(), others=(), seed=0, use_log=True):
     out["clock"]["curve"] = clock_curve(fit, pr)
     if shot.carried:
         out["found"]["ground"] = ground_height(fit)
+        out["found"]["points"] = scene_points(fit)
 
     doubt = refuse(signs(fit, pr, share), shot.carried)
     out["doubts"] = doubt

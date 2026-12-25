@@ -152,3 +152,11 @@ def test_rig_pooling_is_sharper_and_sees_a_move():
     res = [answer() for _ in range(7)] + [answer(.2)]
     rig, = pool_rigs(recs, res, audit.Limits(10, 25))
     assert rig["apart"] == [7] and res[7]["verdict"] == "unsure"
+
+
+def test_points_stay_while_the_arm_rests():
+    from truerig.scene import still_spans
+    hand = np.tile(np.eye(4), (30, 1, 1))
+    hand[10:, 0, 3] = np.r_[np.linspace(0.02, 0.2, 10), np.full(10, 0.2)]
+    out = still_spans([[0, 0, 1, 9, 19], [0, 0, 1, 12, 14]], hand)
+    assert out[0][3:] == [0, 29] and out[1][3:] == [12, 14]
