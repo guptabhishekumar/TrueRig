@@ -18,8 +18,8 @@
     let h, s;
     if (c.why || !k) { h = "This recording can't settle it."; s = c.why || "Not enough moved in the picture."; }
     else if (p && p.verdict === "fail") { h = `The log puts this hand ${cm(p.off_mm)} from where it is.`; s = `Slide from Logged to Corrected and watch the line move onto the arm.`; }
-    else if (k.verdict === "fail") { h = `The video and the log are ${ms(k.offset_ms)} apart.`; s = p && p.verdict === "pass" ? "The camera position holds up. The clock does not." : "The clock is off by more than you allow."; }
-    else if (c.verdict === "pass") { h = "The video agrees with the log."; s = "Camera position and clock are both inside your limits."; }
+    else if (k.verdict === "fail") { h = `The video and the log are ${ms(k.offset_ms)} apart.`; s = !p ? "The clock is off by more than you allow. This log had no camera position to check." : p.verdict === "pass" ? "The camera position holds up. The clock does not." : `The clock is off by more than you allow. The camera is likely within ${cm(p.off_mm + c.half.place_mm)}, too close to your limit to call.`; }
+    else if (c.verdict === "pass") { h = "The video agrees with the log."; s = p ? "Camera position and clock are both inside your limits." : "The clock is inside your limit. This log had no camera position to check."; }
     else { h = "Too close to call."; s = `The likely error straddles your limit of ${L.place_mm} mm or ${L.clock_ms} ms, so this is not called a pass.`; }
     $("head").textContent = h; $("say").textContent = s;
     const rows = [];
@@ -28,6 +28,7 @@
       if (p.off_px != null) rows.push(["In the picture", `${p.off_px.toFixed(0)} px`]);
       rows.push(["Camera moved by", `${p.camera_mm.toFixed(0)} mm, ${p.turn_deg.toFixed(1)}°`]);
     }
+    if (p && p.settled_by) rows.push([`Settled by ${p.settled_by} recordings`, `${p.rig_off_mm.toFixed(0)} mm`, `± ${p.rig_half_mm.toFixed(0)}`]);
     if (k) rows.push(["Clock offset", `${k.offset_ms > 0 ? "+" : ""}${k.offset_ms.toFixed(0)} ms`, `± ${k.half_ms.toFixed(0)}`]);
     if (c.used) rows.push(["Points that testified", c.used.toLocaleString("en")]);
     $("facts").replaceChildren(...rows.flatMap(([a, b, x]) => { const d = el("dd", b); if (x) d.append(" ", el("small", x)); return [el("dt", a), d]; }));
@@ -154,6 +155,18 @@
       b.onclick = () => { pick(i); if (innerWidth < 900) drawer(false); };
       li.append(b); return li;
     }));
+    rigs();
+  }
+  function rigs() {
+    const G = S.res.rigs || [], box = $("rigs"); box.replaceChildren();
+    if (!G.length) return;
+    box.append(el("h3", "Cameras across recordings"));
+    for (const g of G) {
+      const d = el("div", null, "rigrow"), who = title(S.res.recordings[g.recordings[0]]).replace(/,? (take|recording) \d+$/, "");
+      d.append(el("b", `${who}, ${/wrist/.test(g.camera) ? "wrist" : g.camera}`), el("b", WORD[g.verdict], g.verdict),
+        el("span", g.steady ? `${g.off_mm.toFixed(0)} mm off, ± ${g.half_mm.toFixed(0)}, from ${g.recordings.length} recordings` : `Moved during these ${g.recordings.length} recordings`));
+      box.append(d);
+    }
   }
   async function history() {
     const H = $("history"); H.replaceChildren();
